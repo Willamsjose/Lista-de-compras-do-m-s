@@ -1,0 +1,418 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Global Primitives
+    // ---------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidInviteCode(code) {
+      return code is string && code.size() == 6 && code.matches('^[A-Z0-9]{6}$');
+    }
+
+    function isValidRole(role) {
+      return role is string && role in ['esposa', 'marido'];
+    }
+
+    function isValidSector(sectorId) {
+      return sectorId is string && sectorId in ['mantimento', 'higiene', 'limpeza', 'frios'];
+    }
+
+    function isMemberOfHousehold(householdId) {
+      return isSignedIn() &&
+        request.auth.uid in get(/databases/$(database)/documents/households/$(householdId)).data.memberIds;
+    }
+
+    function isOwnerOfHousehold(householdId) {
+      return isSignedIn() &&
+        get(/databases/$(database)/documents/households/$(householdId)).data.ownerId == request.auth.uid;
+    }
+
+    // ---------------------------------------------------------
+    // Validation Blueprints
+    // ---------------------------------------------------------
+    function isValidHousehold(data) {
+      return data.keys().hasAll([
+          'name',
+          'ownerId',
+          'memberIds',
+          'inviteCode',
+          'status',
+          'readyCount',
+          'readyByRole',
+          'readyByName',
+          'seeded',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'name',
+          'ownerId',
+          'memberIds',
+          'inviteCode',
+          'status',
+          'readyCount',
+          'readyAt',
+          'readyByRole',
+          'readyByName',
+          'lastCompletedAt',
+          'seeded',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+        isValidId(data.ownerId) &&
+        data.memberIds is list && data.memberIds.size() >= 1 && data.memberIds.size() <= 5 &&
+        data.memberIds[0] is string && data.memberIds[0].size() <= 128 &&
+        isValidInviteCode(data.inviteCode) &&
+        data.status is string && data.status in ['planejamento', 'pronta_para_compra'] &&
+        data.readyCount is int && data.readyCount >= 0 && data.readyCount <= 1000 &&
+        data.readyByRole is string && data.readyByRole in ['', 'esposa', 'marido'] &&
+        data.readyByName is string && data.readyByName.size() <= 80 &&
+        data.seeded is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        (!('readyAt' in data) || data.readyAt is timestamp) &&
+        (!('lastCompletedAt' in data) || data.lastCompletedAt is timestamp);
+    }
+
+    function isValidItem(data) {
+      return data.keys().hasAll([
+          'name',
+          'quantity',
+          'sectorId',
+          'selected',
+          'bought',
+          'isCustom',
+          'addedByUid',
+          'addedByRole',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'name',
+          'quantity',
+          'sectorId',
+          'selected',
+          'bought',
+          'missing',
+          'isCustom',
+          'addedByUid',
+          'addedByRole',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.quantity is string && data.quantity.size() <= 40 &&
+        isValidSector(data.sectorId) &&
+        data.selected is bool &&
+        data.bought is bool &&
+        (!('missing' in data) || data.missing is bool) &&
+        data.isCustom is bool &&
+        isValidId(data.addedByUid) &&
+        isValidRole(data.addedByRole) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMember(data) {
+      return data.keys().hasAll(['uid', 'role', 'displayName', 'isOwner', 'joinedAt']) &&
+        data.keys().hasOnly(['uid', 'role', 'displayName', 'isOwner', 'joinCode', 'joinedAt']) &&
+        isValidId(data.uid) &&
+        isValidRole(data.role) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.isOwner is bool &&
+        (!('joinCode' in data) || (data.joinCode is string && data.joinCode.size() <= 6)) &&
+        data.joinedAt is timestamp;
+    }
+
+    function isValidShareSettings(data) {
+      return data.keys().hasAll(['whatsappNumber', 'emailRecipient', 'recipientName', 'updatedAt']) &&
+        data.keys().hasOnly(['whatsappNumber', 'emailRecipient', 'recipientName', 'updatedAt']) &&
+        data.whatsappNumber is string && data.whatsappNumber.size() <= 30 &&
+        data.emailRecipient is string && data.emailRecipient.size() <= 120 &&
+        data.recipientName is string && data.recipientName.size() <= 60 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidInviteDoc(data) {
+      return data.keys().hasAll(['householdId', 'ownerId', 'createdAt']) &&
+        data.keys().hasOnly(['householdId', 'ownerId', 'createdAt']) &&
+        isValidId(data.householdId) &&
+        isValidId(data.ownerId) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidUserDoc(data) {
+      return data.keys().hasAll(['uid', 'householdId', 'preferredRole', 'displayName', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'householdId', 'preferredRole', 'displayName', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        isValidId(data.householdId) &&
+        isValidRole(data.preferredRole) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.updatedAt is timestamp;
+    }
+
+    // ---------------------------------------------------------
+    // Households (Lista Compartilhada)
+    // ---------------------------------------------------------
+    match /households/{householdId} {
+      allow get: if isSignedIn() && isValidId(householdId) &&
+        (existing().ownerId == request.auth.uid || request.auth.uid in existing().memberIds);
+
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberIds;
+
+      allow create: if isVerified() &&
+        isValidId(householdId) &&
+        isValidHousehold(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().memberIds.size() == 1 &&
+        incoming().memberIds[0] == request.auth.uid &&
+        incoming().status == 'planejamento' &&
+        incoming().readyCount == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(householdId) &&
+        isValidHousehold(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().inviteCode == existing().inviteCode &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Action: Partner joining via valid invite (atomic with members/{uid} creation)
+          (
+            !(request.auth.uid in existing().memberIds) &&
+            existing().memberIds.size() < 5 &&
+            incoming().memberIds.size() == existing().memberIds.size() + 1 &&
+            incoming().memberIds.hasAll(existing().memberIds) &&
+            request.auth.uid in incoming().memberIds &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['memberIds', 'updatedAt']) &&
+            existsAfter(/databases/$(database)/documents/households/$(householdId)/members/$(request.auth.uid))
+          ) ||
+          // Action: Mark list ready for purchase ("Finalizar lista e avisar")
+          (
+            request.auth.uid in existing().memberIds &&
+            incoming().status == 'pronta_para_compra' &&
+            incoming().readyAt == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status',
+              'readyCount',
+              'readyAt',
+              'readyByRole',
+              'readyByName',
+              'updatedAt'
+            ])
+          ) ||
+          // Action: Complete purchase ("Concluir compra") and reset to planejamento
+          (
+            request.auth.uid in existing().memberIds &&
+            incoming().status == 'planejamento' &&
+            incoming().readyCount == 0 &&
+            incoming().lastCompletedAt == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status',
+              'readyCount',
+              'readyAt',
+              'readyByRole',
+              'readyByName',
+              'lastCompletedAt',
+              'updatedAt'
+            ])
+          ) ||
+          // Action: Mark initial seed completed
+          (
+            existing().ownerId == request.auth.uid &&
+            existing().seeded == false &&
+            incoming().seeded == true &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['seeded', 'updatedAt'])
+          ) ||
+          // Action: Update household name
+          (
+            existing().ownerId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt'])
+          )
+        );
+
+      allow delete: if false;
+
+      // Items subcollection
+      match /items/{itemId} {
+        allow get: if isSignedIn() && isValidId(householdId) && isValidId(itemId) && isMemberOfHousehold(householdId);
+        allow list: if isSignedIn() && isMemberOfHousehold(householdId);
+
+        allow create: if isVerified() &&
+          isValidId(householdId) &&
+          isValidId(itemId) &&
+          isValidItem(incoming()) &&
+          incoming().addedByUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isMemberOfHousehold(householdId);
+
+        allow update: if isVerified() &&
+          isValidId(householdId) &&
+          isValidId(itemId) &&
+          isValidItem(incoming()) &&
+          incoming().addedByUid == existing().addedByUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          isMemberOfHousehold(householdId) && (
+            // Action: Toggle selection / bought / missing / reset
+            incoming().diff(existing()).affectedKeys().hasOnly(['selected', 'bought', 'missing', 'updatedAt']) ||
+            // Action: Edit item details
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'quantity', 'sectorId', 'selected', 'bought', 'missing', 'updatedAt'])
+          );
+
+        allow delete: if isVerified() &&
+          isValidId(householdId) &&
+          isValidId(itemId) &&
+          isMemberOfHousehold(householdId);
+      }
+
+      // Members subcollection (Master Gate source for atomic joins)
+      match /members/{uid} {
+        allow get: if isSignedIn() && isValidId(householdId) && isValidId(uid) && isMemberOfHousehold(householdId);
+        allow list: if isSignedIn() && isMemberOfHousehold(householdId);
+
+        allow create: if isVerified() &&
+          isValidId(householdId) &&
+          isValidId(uid) &&
+          request.auth.uid == uid &&
+          isValidMember(incoming()) &&
+          incoming().uid == uid &&
+          incoming().joinedAt == request.time && (
+            // Owner registering themselves during household creation
+            (
+              incoming().isOwner == true &&
+              getAfter(/databases/$(database)/documents/households/$(householdId)).data.ownerId == request.auth.uid
+            ) ||
+            // Partner joining using a valid invite code
+            (
+              incoming().isOwner == false &&
+              'joinCode' in incoming() &&
+              isValidInviteCode(incoming().joinCode) &&
+              get(/databases/$(database)/documents/inviteCodes/$(incoming().joinCode)).data.householdId == householdId
+            )
+          );
+
+        allow update: if isVerified() &&
+          isValidId(householdId) &&
+          isValidId(uid) &&
+          request.auth.uid == uid &&
+          isValidMember(incoming()) &&
+          incoming().uid == existing().uid &&
+          incoming().isOwner == existing().isOwner &&
+          incoming().joinedAt == existing().joinedAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['role', 'displayName']);
+
+        allow delete: if isVerified() &&
+          isValidId(householdId) &&
+          isValidId(uid) &&
+          request.auth.uid == uid &&
+          existing().isOwner == false;
+      }
+
+      // Isolated share contact settings (only readable/writable by household members)
+      match /settings/{settingId} {
+        allow get: if isSignedIn() && isValidId(householdId) && settingId == 'share' && isMemberOfHousehold(householdId);
+        allow list: if false;
+
+        allow create: if isVerified() &&
+          isValidId(householdId) &&
+          settingId == 'share' &&
+          isValidShareSettings(incoming()) &&
+          incoming().updatedAt == request.time &&
+          isMemberOfHousehold(householdId);
+
+        allow update: if isVerified() &&
+          isValidId(householdId) &&
+          settingId == 'share' &&
+          isValidShareSettings(incoming()) &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'whatsappNumber',
+            'emailRecipient',
+            'recipientName',
+            'updatedAt'
+          ]) &&
+          isMemberOfHousehold(householdId);
+
+        allow delete: if false;
+      }
+    }
+
+    // ---------------------------------------------------------
+    // Invite Codes (Get by exact secret code only; no listing)
+    // ---------------------------------------------------------
+    match /inviteCodes/{code} {
+      allow get: if isSignedIn() && isValidInviteCode(code);
+      allow list: if false;
+
+      allow create: if isVerified() &&
+        isValidInviteCode(code) &&
+        isValidInviteDoc(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        getAfter(/databases/$(database)/documents/households/$(incoming().householdId)).data.ownerId == request.auth.uid &&
+        getAfter(/databases/$(database)/documents/households/$(incoming().householdId)).data.inviteCode == code;
+
+      allow update: if false;
+      allow delete: if isVerified() && isValidInviteCode(code) && isOwnerOfHousehold(existing().householdId);
+    }
+
+    // ---------------------------------------------------------
+    // Private User Preferences (no PII)
+    // ---------------------------------------------------------
+    match /users/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && request.auth.uid == uid;
+      allow list: if false;
+
+      allow create: if isVerified() &&
+        isValidId(uid) &&
+        request.auth.uid == uid &&
+        isValidUserDoc(incoming()) &&
+        incoming().uid == uid &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(uid) &&
+        request.auth.uid == uid &&
+        isValidUserDoc(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'householdId',
+          'preferredRole',
+          'displayName',
+          'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+  }
+}

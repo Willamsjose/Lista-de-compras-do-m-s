@@ -1,0 +1,323 @@
+{
+  "entities": {
+    "Household": {
+      "title": "Household",
+      "description": "Lista de compras compartilhada entre Esposa e Marido com status de sincronização e aviso.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Nome da casa ou da lista compartilhada.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "UID do criador da lista.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "memberIds": {
+          "type": "array",
+          "description": "Lista limitada (máximo 5) de UIDs autorizados a acessar a lista."
+        },
+        "inviteCode": {
+          "type": "string",
+          "description": "Código curto de 6 caracteres para convidar o outro usuário.",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z0-9]{6}$"
+        },
+        "status": {
+          "type": "string",
+          "description": "Estado atual do fluxo de compras.",
+          "enum": ["planejamento", "pronta_para_compra"]
+        },
+        "readyCount": {
+          "type": "number",
+          "description": "Quantidade de itens selecionados quando a lista foi finalizada."
+        },
+        "readyAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Momento em que a lista foi marcada como pronta para compra."
+        },
+        "readyByRole": {
+          "type": "string",
+          "description": "Perfil que finalizou a lista.",
+          "enum": ["", "esposa", "marido"]
+        },
+        "readyByName": {
+          "type": "string",
+          "description": "Nome exibido de quem finalizou a lista.",
+          "maxLength": 80
+        },
+        "lastCompletedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Momento da última compra concluída."
+        },
+        "seeded": {
+          "type": "boolean",
+          "description": "Indica se os itens iniciais já foram inseridos."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp imutável de criação."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp da última atualização."
+        }
+      },
+      "required": [
+        "name",
+        "ownerId",
+        "memberIds",
+        "inviteCode",
+        "status",
+        "readyCount",
+        "readyByRole",
+        "readyByName",
+        "seeded",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ShoppingItem": {
+      "title": "ShoppingItem",
+      "description": "Item cadastrado em um dos 4 setores da lista de compras compartilhada.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Nome do item.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "quantity": {
+          "type": "string",
+          "description": "Quantidade opcional (ex.: 4, 1 cx.).",
+          "maxLength": 40
+        },
+        "sectorId": {
+          "type": "string",
+          "description": "Identificador do setor.",
+          "enum": ["mantimento", "higiene", "limpeza", "frios"]
+        },
+        "selected": {
+          "type": "boolean",
+          "description": "Indica se o item está selecionado para comprar neste mês."
+        },
+        "bought": {
+          "type": "boolean",
+          "description": "Indica se o item já foi colocado no carrinho no modo mercado."
+        },
+        "missing": {
+          "type": "boolean",
+          "description": "Indica se o item ficou pendente (falta comprar) após a conclusão da compra."
+        },
+        "isCustom": {
+          "type": "boolean",
+          "description": "Indica se foi adicionado manualmente pelo casal."
+        },
+        "addedByUid": {
+          "type": "string",
+          "description": "UID imutável de quem adicionou o item.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "addedByRole": {
+          "type": "string",
+          "description": "Perfil que adicionou o item.",
+          "enum": ["esposa", "marido"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp imutável de criação."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp da última modificação."
+        }
+      },
+      "required": [
+        "name",
+        "quantity",
+        "sectorId",
+        "selected",
+        "bought",
+        "isCustom",
+        "addedByUid",
+        "addedByRole",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "HouseholdMember": {
+      "title": "HouseholdMember",
+      "description": "Membro autorizado de uma lista compartilhada.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "UID do membro.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "description": "Perfil escolhido no aparelho.",
+          "enum": ["esposa", "marido"]
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Nome exibido do membro.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "isOwner": {
+          "type": "boolean",
+          "description": "Indica se é o criador da lista."
+        },
+        "joinCode": {
+          "type": "string",
+          "description": "Código de convite usado para entrar (opcional para o criador).",
+          "maxLength": 6
+        },
+        "joinedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp imutável de entrada."
+        }
+      },
+      "required": ["uid", "role", "displayName", "isOwner", "joinedAt"]
+    },
+    "ShareSettings": {
+      "title": "ShareSettings",
+      "description": "Dados opcionais de contato para lembretes rápidos via WhatsApp e e-mail (isolados para membros).",
+      "type": "object",
+      "properties": {
+        "whatsappNumber": {
+          "type": "string",
+          "description": "Número do WhatsApp para lembretes rápidos.",
+          "maxLength": 30
+        },
+        "emailRecipient": {
+          "type": "string",
+          "description": "E-mail opcional para lembretes rápidos.",
+          "maxLength": 120
+        },
+        "recipientName": {
+          "type": "string",
+          "description": "Nome usado na saudação das mensagens.",
+          "maxLength": 60
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp da última atualização."
+        }
+      },
+      "required": ["whatsappNumber", "emailRecipient", "recipientName", "updatedAt"]
+    },
+    "InviteCode": {
+      "title": "InviteCode",
+      "description": "Mapeamento de código curto de convite para o ID da lista compartilhada.",
+      "type": "object",
+      "properties": {
+        "householdId": {
+          "type": "string",
+          "description": "ID da lista compartilhada.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "UID do criador da lista.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp imutável de criação."
+        }
+      },
+      "required": ["householdId", "ownerId", "createdAt"]
+    },
+    "UserPreference": {
+      "title": "UserPreference",
+      "description": "Preferência privada do usuário logado (sem dados sensíveis de contato).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "UID do usuário.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "householdId": {
+          "type": "string",
+          "description": "ID da lista compartilhada ativa.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "preferredRole": {
+          "type": "string",
+          "description": "Perfil preferido do usuário.",
+          "enum": ["esposa", "marido"]
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Nome exibido.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp da última atualização."
+        }
+      },
+      "required": ["uid", "householdId", "preferredRole", "displayName", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/households/{householdId}": {
+      "schema": { "$ref": "#/entities/Household" },
+      "description": "Documento principal da lista compartilhada e seu status em tempo real."
+    },
+    "/households/{householdId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/ShoppingItem" },
+      "description": "Itens da lista de compras divididos nos 4 setores."
+    },
+    "/households/{householdId}/members/{uid}": {
+      "schema": { "$ref": "#/entities/HouseholdMember" },
+      "description": "Membros autorizados (Esposa e Marido) da lista compartilhada."
+    },
+    "/households/{householdId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/ShareSettings" },
+      "description": "Configurações de envio de lembrete (WhatsApp/e-mail) isoladas para membros."
+    },
+    "/inviteCodes/{code}": {
+      "schema": { "$ref": "#/entities/InviteCode" },
+      "description": "Códigos de convite para parear os celulares com segurança."
+    },
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserPreference" },
+      "description": "Ponteiro privado de cada usuário para sua lista compartilhada ativa."
+    }
+  }
+}

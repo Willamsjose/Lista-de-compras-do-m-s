@@ -1,0 +1,6 @@
+{
+  "name": "Lista de Compras Mensal",
+  "description": "Lista de compras mensal mobile-first organizada por setores no estilo Google Keep, com envio rápido por WhatsApp e e-mail.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
